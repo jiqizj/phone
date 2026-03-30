@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>来电标记查询</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e222d;
+    --border: #2a2f3d;
+    --accent: #00e5ff;
+    --accent2: #ff3d71;
+    --accent3: #ffaa00;
+    --accent4: #00e676;
+    --text: #e8eaf6;
+    --text-dim: #8892a4;
+    --bubble-user: #1a2744;
+    --bubble-bot: #1e222d;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Noto Sans SC', sans-serif;
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+
+  .header-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, #00e5ff22, #00e5ff44);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+    box-shadow: 0 0 12px #00e5ff33;
+  }
+
+  .header-info h1 {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--text);
+  }
+
+  .header-info p {
+    font-size: 11px;
+    color: var(--accent4);
+    font-weight: 300;
+    margin-top: 1px;
+  }
+
+  .header-badge {
+    margin-left: auto;
+    font-size: 10px;
+    padding: 3px 8px;
+    background: #00e67622;
+    border: 1px solid var(--accent4);
+    color: var(--accent4);
+    border-radius: 20px;
+    letter-spacing: 0.3px;
+  }
+
+  /* Chat area */
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-area::-webkit-scrollbar { width: 3px; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Messages */
+  .msg-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .msg-row.user { flex-direction: row-reverse; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+
+  .avatar.bot {
+    background: linear-gradient(135deg, #00e5ff22, #00e5ff33);
+    border: 1px solid #00e5ff55;
+  }
+
+  .avatar.user {
+    background: linear-gradient(135deg, #1a2744, #243060);
+    border: 1px solid #3d5a9a55;
+  }
+
+  .bubble {
+    max-width: 78%;
+    padding: 12px 15px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    position: relative;
+  }
+
+  .bubble.bot {
+    background: var(--bubble-bot);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    color: var(--text);
+  }
+
+  .bubble.user {
+    background: var(--bubble-user);
+    border: 1px solid #2a3d6a;
+    border-bottom-right-radius: 4px;
+    color: var(--text);
+  }
+
+  .bubble .timestamp {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    text-align: right;
+  }
+
+  /* Phone result card */
+  .result-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+
+  .result-card-header {
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    background: #ffffff06;
+  }
+
+  .phone-icon { font-size: 20px; }
+
+  .phone-number-display {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--text);
+    flex: 1;
+  }
+
+  .risk-badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  .risk-safe { background: #00e67622; color: var(--accent4); border: 1px solid var(--accent4); }
+  .risk-warn { background: #ffaa0022; color: var(--accent3); border: 1px solid var(--accent3); }
+  .risk-danger { background: #ff3d7122; color: var(--accent2); border: 1px solid var(--accent2); }
+  .risk-unknown { background: #8892a422; color: var(--text-dim); border: 1px solid var(--text-dim); }
+
+  .result-stats {
+    display: flex;
+    padding: 12px 14px;
+    gap: 0;
+  }
+
+  .stat-item {
+    flex: 1;
+    text-align: center;
+    padding: 0 8px;
+    border-right: 1px solid var(--border);
+  }
+
+  .stat-item:last-child { border-right: none; }
+
+  .stat-num {
+    font-size: 20px;
+    font-weight: 700;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .stat-label { font-size: 10px; color: var(--text-dim); }
+
+  .tags-section {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .tags-title {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tags-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tag-chip {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid;
+  }
+
+  .tag-scam { color: var(--accent2); border-color: #ff3d7144; background: #ff3d7111; }
+  .tag-sales { color: var(--accent3); border-color: #ffaa0044; background: #ffaa0011; }
+  .tag-harass { color: #ff6b6b; border-color: #ff6b6b44; background: #ff6b6b11; }
+  .tag-loan { color: #ff9f43; border-color: #ff9f4344; background: #ff9f4311; }
+  .tag-spam { color: #a29bfe; border-color: #a29bfe44; background: #a29bfe11; }
+  .tag-safe { color: var(--accent4); border-color: #00e67644; background: #00e67611; }
+  .tag-bank { color: var(--accent); border-color: #00e5ff44; background: #00e5ff11; }
+  .tag-delivery { color: #55efc4; border-color: #55efc444; background: #55efc411; }
+
+  .tag-count {
+    font-size: 10px;
+    opacity: 0.7;
+  }
+
+  .add-tag-btn {
+    margin-top: 10px;
+    padding: 7px 14px;
+    background: #00e5ff15;
+    border: 1px dashed #00e5ff66;
+    color: var(--accent);
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+
+  .add-tag-btn:hover { background: #00e5ff25; }
+
+  .no-tags {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  /* Tag picker */
+  .tag-picker {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-top: 4px;
+  }
+
+  .tag-picker-title {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+
+  .tag-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tag-option {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.2s;
+    font-family: inherit;
+    background: transparent;
+  }
+
+  .tag-option:active { transform: scale(0.95); }
+
+  .tag-submit-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    align-items: center;
+  }
+
+  .tag-custom-input {
+    flex: 1;
+    padding: 8px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text);
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+  }
+
+  .tag-custom-input:focus { border-color: var(--accent); }
+  .tag-custom-input::placeholder { color: var(--text-dim); }
+
+  .tag-confirm-btn {
+    padding: 8px 16px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tag-confirm-btn:active { transform: scale(0.95); }
+
+  /* Success note */
+  .success-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--accent4);
+    padding: 8px 12px;
+    background: #00e67611;
+    border: 1px solid #00e67633;
+    border-radius: 10px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  /* Upload area */
+  .upload-zone {
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: transparent;
+    width: 100%;
+    font-family: inherit;
+  }
+
+  .upload-zone:hover { border-color: var(--accent); background: #00e5ff08; }
+
+  .upload-icon { font-size: 24px; margin-bottom: 6px; }
+  .upload-text { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+  .upload-text strong { color: var(--accent); display: block; font-size: 13px; margin-bottom: 2px; }
+
+  /* Quick actions */
+  .quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .quick-btn {
+    padding: 6px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .quick-btn:hover { border-color: var(--accent); color: var(--accent); background: #00e5ff08; }
+  .quick-btn:active { transform: scale(0.95); }
+
+  /* Loading dots */
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 14px 16px;
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    background: var(--text-dim);
+    border-radius: 50%;
+    animation: pulse 1.2s ease infinite;
+  }
+
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+
+  /* Input bar */
+  .input-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 14px 12px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .input-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .action-btn {
+    width: 38px; height: 38px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 17px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .action-btn:hover { border-color: var(--accent); background: #00e5ff0a; }
+  .action-btn:active { transform: scale(0.92); }
+
+  .text-input-wrap {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    transition: border-color 0.2s;
+    min-height: 38px;
+  }
+
+  .text-input-wrap:focus-within { border-color: var(--accent); }
+
+  .text-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    padding: 9px 0;
+    resize: none;
+    line-height: 1.4;
+    max-height: 80px;
+  }
+
+  .text-input::placeholder { color: var(--text-dim); }
+
+  .send-btn {
+    width: 38px; height: 38px;
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover { background: #00cfee; }
+  .send-btn:active { transform: scale(0.92); }
+  .send-btn:disabled { background: var(--border); cursor: default; }
+
+  /* Hidden file input */
+  #fileInput { display: none; }
+
+  /* Image preview */
+  .img-preview {
+    max-width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-top: 6px;
+    display: block;
+  }
+
+  /* Divider */
+  .date-divider {
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .date-divider::before, .date-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Pulse dot */
+  .live-dot {
+    width: 6px; height: 6px;
+    background: var(--accent4);
+    border-radius: 50%;
+    display: inline-block;
+    animation: blink 2s ease infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Highlight effect */
+  .highlight-phone {
+    color: var(--accent);
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .divider-line {
+    width: 100%;
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🔍</div>
+  <div class="header-info">
+    <h1>来电号码标记</h1>
+    <p><span class="live-dot"></span> 实时查询 · 全民标记</p>
+  </div>
+  <div class="header-badge">免费使用</div>
+</div>
+
+<div class="chat-area" id="chatArea">
+  <div class="date-divider">今天</div>
+  <!-- initial bot message injected by JS -->
+</div>
+
+<div class="input-bar">
+  <div class="input-actions">
+    <label class="action-btn" for="fileInput" title="发送截图">📷</label>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+  <div class="text-input-wrap">
+    <textarea class="text-input" id="textInput" placeholder="输入手机号码查询…" rows="1"></textarea>
+  </div>
+  <button class="send-btn" id="sendBtn" onclick="handleSend()">➤</button>
+</div>
+
+<script>
+// ---- Data ----
+const db = {
+  "13800138000": { tags: [{ name: "骚扰电话", type: "harass", count: 47 }, { name: "推销", type: "sales", count: 23 }], report: 70, safe: 0 },
+  "10086": { tags: [{ name: "中国移动客服", type: "safe", count: 120 }, { name: "官方客服", type: "bank", count: 45 }], report: 0, safe: 165 },
+  "10010": { tags: [{ name: "联通客服", type: "safe", count: 88 }, { name: "官方", type: "bank", count: 30 }], report: 0, safe: 118 },
+  "95588": { tags: [{ name: "工商银行", type: "bank", count: 200 }], report: 0, safe: 200 },
+  "12306": { tags: [{ name: "铁路订票", type: "delivery", count: 150 }, { name: "官方12306", type: "safe", count: 80 }], report: 0, safe: 230 },
+  "13912345678": { tags: [{ name: "诈骗", type: "scam", count: 32 }, { name: "冒充公安", type: "scam", count: 18 }], report: 50, safe: 0 },
+  "15012345678": { tags: [{ name: "贷款推销", type: "loan", count: 25 }, { name: "骚扰", type: "harass", count: 10 }], report: 35, safe: 2 },
+  "18888888888": { tags: [{ name: "垃圾短信", type: "spam", count: 15 }], report: 15, safe: 3 },
+};
+
+const TAG_OPTIONS = [
+  { name: "诈骗", type: "scam", emoji: "🚨" },
+  { name: "骚扰电话", type: "harass", emoji: "😡" },
+  { name: "推销广告", type: "sales", emoji: "📢" },
+  { name: "贷款诈骗", type: "loan", emoji: "💸" },
+  { name: "垃圾短信", type: "spam", emoji: "🗑️" },
+  { name: "快递物流", type: "delivery", emoji: "📦" },
+  { name: "银行客服", type: "bank", emoji: "🏦" },
+  { name: "安全号码", type: "safe", emoji: "✅" },
+];
+
+let currentPhone = null;
+let pendingTagPhone = null;
+let selectedTag = null;
+
+// ---- Utility ----
+function extractPhone(text) {
+  const match = text.replace(/[\s\-]/g, '').match(/(?:\+?86)?1[3-9]\d{9}|(?:10|95|12306)\d{0,4}/);
+  return match ? match[0].replace(/^\+?86/, '') : null;
+}
+
+function getRiskLevel(data) {
+  if (!data) return 'unknown';
+  if (data.report === 0 && data.safe > 0) return 'safe';
+  if (data.report > 30) return 'danger';
+  if (data.report > 5) return 'warn';
+  return 'unknown';
+}
+
+function getRiskText(level) {
+  return { safe: '安全', warn: '疑似骚扰', danger: '危险', unknown: '暂无标记' }[level];
+}
+
+function formatPhone(p) {
+  if (p.length === 11) return p.slice(0,3) + ' ' + p.slice(3,7) + ' ' + p.slice(7);
+  return p;
+}
+
+function now() {
+  return new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ---- Render helpers ----
+function appendMsg(html, side = 'bot', skipAvatar = false) {
+  const area = document.getElementById('chatArea');
+  const row = document.createElement('div');
+  row.className = `msg-row ${side}`;
+
+  if (!skipAvatar) {
+    const av = document.createElement('div');
+    av.className = `avatar ${side}`;
+    av.textContent = side === 'bot' ? '🔍' : '👤';
+    row.appendChild(av);
+  }
+
+  const bubble = document.createElement('div');
+  bubble.className = `bubble ${side}`;
+  bubble.innerHTML = html;
+  row.appendChild(bubble);
+
+  area.appendChild(row);
+  area.scrollTop = area.scrollHeight;
+  return bubble;
+}
+
+function showTyping() {
+  const area = document.getElementById('chatArea');
+  const row = document.createElement('div');
+  row.className = 'msg-row bot';
+  row.id = 'typing';
+  row.innerHTML = `
+    <div class="avatar bot">🔍</div>
+    <div class="bubble bot">
+      <div class="typing-indicator"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    </div>`;
+  area.appendChild(row);
+  area.scrollTop = area.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+// ---- Result card ----
+function buildResultCard(phone, data) {
+  const risk = getRiskLevel(data);
+  const riskClass = `risk-${risk}`;
+  const riskText = getRiskText(risk);
+  const total = data ? (data.report + data.safe) : 0;
+
+  let tagsHtml = '';
+  if (data && data.tags.length > 0) {
+    tagsHtml = data.tags.map(t =>
+      `<span class="tag-chip tag-${t.type}">${getTagEmoji(t.type)} ${t.name} <span class="tag-count">×${t.count}</span></span>`
+    ).join('');
+  } else {
+    tagsHtml = `<span class="no-tags">暂无标记，成为第一个标记TA的人</span>`;
+  }
+
+  const safeCount = data ? data.safe : 0;
+  const reportCount = data ? data.report : 0;
+
+  return `
+    <div class="result-card">
+      <div class="result-card-header">
+        <span class="phone-icon">${risk === 'safe' ? '✅' : risk === 'danger' ? '🚨' : risk === 'warn' ? '⚠️' : '❔'}</span>
+        <span class="phone-number-display highlight-phone">${formatPhone(phone)}</span>
+        <span class="risk-badge ${riskClass}">${riskText}</span>
+      </div>
+      <div class="result-stats">
+        <div class="stat-item">
+          <span class="stat-num" style="color:var(--accent2)">${reportCount}</span>
+          <span class="stat-label">举报次数</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num" style="color:var(--accent4)">${safeCount}</span>
+          <span class="stat-label">安全标记</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num" style="color:var(--text-dim)">${total}</span>
+          <span class="stat-label">总标记数</span>
+        </div>
+      </div>
+      <div class="tags-section">
+        <div class="tags-title">🏷️ 用户标记</div>
+        <div class="tags-list">${tagsHtml}</div>
+        <button class="add-tag-btn" onclick="startTagging('${phone}')">＋ 我要标记</button>
+      </div>
+    </div>
+    <div class="timestamp">${now()}</div>`;
+}
+
+function getTagEmoji(type) {
+  return { scam: '🚨', harass: '😡', sales: '📢', loan: '💸', spam: '🗑️', delivery: '📦', bank: '🏦', safe: '✅' }[type] || '🏷️';
+}
+
+// ---- Tag flow ----
+function startTagging(phone) {
+  pendingTagPhone = phone;
+  selectedTag = null;
+
+  const optionsHtml = TAG_OPTIONS.map(t =>
+    `<button class="tag-option tag-${t.type}" onclick="selectTag('${t.type}','${t.name}')">${t.emoji} ${t.name}</button>`
+  ).join('');
+
+  appendMsg(`
+    <div style="font-size:13px;margin-bottom:10px;">请选择标记类型，或输入自定义标记：</div>
+    <div class="tag-picker">
+      <div class="tag-picker-title">📌 选择标记</div>
+      <div class="tag-options" id="tagOptions">${optionsHtml}</div>
+      <div class="tag-submit-row">
+        <input class="tag-custom-input" id="customTagInput" placeholder="自定义标记内容…">
+        <button class="tag-confirm-btn" onclick="confirmTag()">确认</button>
+      </div>
+    </div>
+    <div class="timestamp">${now()}</div>
+  `);
+}
+
+function selectTag(type, name) {
+  selectedTag = { type, name };
+  document.querySelectorAll('.tag-option').forEach(b => b.style.opacity = '0.4');
+  event.target.style.opacity = '1';
+  event.target.style.transform = 'scale(1.05)';
+  event.target.style.boxShadow = '0 0 8px #00e5ff44';
+}
+
+function confirmTag() {
+  const customInput = document.getElementById('customTagInput');
+  const customVal = customInput ? customInput.value.trim() : '';
+
+  let tagToAdd = selectedTag;
+  if (customVal) {
+    tagToAdd = { type: 'spam', name: customVal };
+  }
+
+  if (!tagToAdd) {
+    customInput.placeholder = '请先选择或输入标记！';
+    customInput.style.borderColor = 'var(--accent2)';
+    setTimeout(() => { customInput.style.borderColor = ''; customInput.placeholder = '自定义标记内容…'; }, 1500);
+    return;
+  }
+
+  const phone = pendingTagPhone;
+  if (!db[phone]) db[phone] = { tags: [], report: 0, safe: 0 };
+
+  const existing = db[phone].tags.find(t => t.name === tagToAdd.name);
+  if (existing) {
+    existing.count++;
+  } else {
+    db[phone].tags.push({ name: tagToAdd.name, type: tagToAdd.type, count: 1 });
+  }
+
+  if (tagToAdd.type === 'safe') db[phone].safe++;
+  else db[phone].report++;
+
+  appendMsg(`
+    <div class="success-note">✅ 标记成功！感谢您的贡献，已为 <strong style="color:var(--accent);margin:0 4px">${formatPhone(phone)}</strong> 添加「${tagToAdd.name}」标记</div>
+    <div class="timestamp">${now()}</div>
+  `);
+
+  setTimeout(() => {
+    appendMsg(`<span style="font-size:13px">最新数据已更新 👇</span>${buildResultCard(phone, db[phone])}`);
+  }, 600);
+}
+
+// ---- Image OCR simulation ----
+async function handleImage(file) {
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    // Show user bubble with image
+    const area = document.getElementById('chatArea');
+    const row = document.createElement('div');
+    row.className = 'msg-row user';
+    row.innerHTML = `
+      <div class="avatar user">👤</div>
+      <div class="bubble user">
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">📎 来电截图</div>
+        <img src="${e.target.result}" class="img-preview" style="max-height:180px;object-fit:cover">
+        <div class="timestamp">${now()}</div>
+      </div>`;
+    area.appendChild(row);
+    area.scrollTop = area.scrollHeight;
+
+    showTyping();
+    await sleep(1200);
+    removeTyping();
+
+    // Simulate OCR - randomly pick a number from db or generate
+    const phones = Object.keys(db);
+    const detected = phones[Math.floor(Math.random() * phones.length)];
+
+    appendMsg(`📸 已识别截图中的号码：<span class="highlight-phone">${formatPhone(detected)}</span><br><span style="font-size:11px;color:var(--text-dim)">（模拟OCR识别）</span><div class="timestamp">${now()}</div>`);
+
+    await sleep(600);
+    showTyping();
+    await sleep(800);
+    removeTyping();
+
+    currentPhone = detected;
+    const data = db[detected];
+    appendMsg(`正在查询标记信息…<br>${buildResultCard(detected, data)}`);
+  };
+  reader.readAsDataURL(file);
+}
+
+// ---- Main query ----
+async function queryPhone(phone) {
+  showTyping();
+  await sleep(900);
+  removeTyping();
+
+  currentPhone = phone;
+  const data = db[phone];
+
+  if (data) {
+    appendMsg(`已找到 <span class="highlight-phone">${formatPhone(phone)}</span> 的标记记录：<br>${buildResultCard(phone, data)}`);
+  } else {
+    db[phone] = { tags: [], report: 0, safe: 0 };
+    appendMsg(`
+      <span>未找到 <span class="highlight-phone">${formatPhone(phone)}</span> 的标记记录。</span>
+      <br><span style="font-size:12px;color:var(--text-dim)">该号码目前暂无人标记，您是否知道该号码的信息？</span>
+      <br>${buildResultCard(phone, db[phone])}
+    `);
+  }
+}
+
+// ---- Send handler ----
+async function handleSend() {
+  const input = document.getElementById('textInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  input.style.height = '';
+
+  appendMsg(text + `<div class="timestamp">${now()}</div>`, 'user');
+
+  const phone = extractPhone(text);
+  if (phone) {
+    await queryPhone(phone);
+  } else {
+    showTyping();
+    await sleep(700);
+    removeTyping();
+    appendMsg(`请发送有效的手机号码（11位），或发送来电截图 📷<div class="timestamp">${now()}</div>`);
+    appendBotQuickActions();
+  }
+}
+
+function appendBotQuickActions() {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.style.paddingLeft = '42px';
+  div.innerHTML = `
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="quickQuery('10086')">📞 查询 10086</button>
+      <button class="quick-btn" onclick="quickQuery('13912345678')">🚨 查询诈骗号</button>
+      <button class="quick-btn" onclick="quickQuery('95588')">🏦 查询银行</button>
+    </div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function quickQuery(phone) {
+  appendMsg(phone + `<div class="timestamp">${now()}</div>`, 'user');
+  queryPhone(phone);
+}
+
+// ---- File input ----
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (file) handleImage(file);
+  this.value = '';
+});
+
+// ---- Auto resize textarea ----
+document.getElementById('textInput').addEventListener('input', function() {
+  this.style.height = '';
+  this.style.height = Math.min(this.scrollHeight, 80) + 'px';
+});
+
+document.getElementById('textInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    handleSend();
+  }
+});
+
+// ---- Util ----
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ---- Init ----
+window.addEventListener('DOMContentLoaded', async () => {
+  await sleep(300);
+  appendMsg(`你好！👋 我可以帮你查询手机号码的标记信息。<div class="timestamp">${now()}</div>`);
+  await sleep(600);
+  appendMsg(`
+    <div style="font-size:13px;margin-bottom:10px;">支持以下方式：</div>
+    <div style="font-size:12px;color:var(--text-dim);line-height:2;margin-bottom:10px">
+      📷 发送<strong style="color:var(--text)">来电截图</strong>，自动识别号码<br>
+      ⌨️ 直接输入<strong style="color:var(--text)">手机号码</strong>查询<br>
+      🏷️ 查询后可以<strong style="color:var(--text)">添加标记</strong>帮助他人
+    </div>
+    <div style="font-size:11px;color:var(--text-dim)">试试查询这些号码：</div>
+    <div class="quick-actions" style="margin-top:8px">
+      <button class="quick-btn" onclick="quickQuery('13800138000')">📢 骚扰号码</button>
+      <button class="quick-btn" onclick="quickQuery('13912345678')">🚨 诈骗号码</button>
+      <button class="quick-btn" onclick="quickQuery('10086')">✅ 安全号码</button>
+    </div>
+    <div class="timestamp">${now()}</div>
+  `);
+});
+</script>
+</body>
+</html>
